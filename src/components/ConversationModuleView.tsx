@@ -5,14 +5,33 @@ interface ConversationModuleViewProps {
   module: ConversationModule;
   mode: 'worksheet' | 'key';
   vocabList: LanguageItem[];
+  isHidden: boolean;
+  onToggleVisibility: () => void;
+  stripHyphens: boolean;
+  dropVowels: boolean;
 }
 
 export const ConversationModuleView: React.FC<ConversationModuleViewProps> = ({
   module,
   mode,
   vocabList,
+  isHidden,
+  onToggleVisibility,
+  stripHyphens,
+  dropVowels,
 }) => {
   const isKey = mode === 'key';
+
+  const processPhonetic = React.useCallback((text: string) => {
+    let result = text;
+    if (dropVowels) {
+      result = result.replace(/\([a-zA-Z]\)/g, '');
+    }
+    if (stripHyphens) {
+      result = result.replace(/-/g, '');
+    }
+    return result;
+  }, [stripHyphens, dropVowels]);
 
   const renderFieldWithBlanks = (
     text: string,
@@ -102,14 +121,14 @@ export const ConversationModuleView: React.FC<ConversationModuleViewProps> = ({
       if (matchingItem) {
         optionsMap.set(matchingItem.id, {
           id: matchingItem.id,
-          text: `${matchingItem.cherokee} (${matchingItem.phonetic})`,
+          text: `${matchingItem.cherokee} (${processPhonetic(matchingItem.phonetic)})`,
           isCorrect: true,
         });
       } else {
         const fallbackId = `correct-${pair.cher}-${pair.pho}`;
         optionsMap.set(fallbackId, {
           id: fallbackId,
-          text: `${pair.cher} (${pair.pho})`,
+          text: `${pair.cher} (${processPhonetic(pair.pho)})`,
           isCorrect: true,
         });
       }
@@ -127,7 +146,7 @@ export const ConversationModuleView: React.FC<ConversationModuleViewProps> = ({
         if (dItem) {
           optionsMap.set(dItem.id, {
             id: dItem.id,
-            text: `${dItem.cherokee} (${dItem.phonetic})`,
+            text: `${dItem.cherokee} (${processPhonetic(dItem.phonetic)})`,
             isCorrect: false,
           });
         }
@@ -138,15 +157,44 @@ export const ConversationModuleView: React.FC<ConversationModuleViewProps> = ({
           const dId = d.id || `distractor-${dIdx}`;
           optionsMap.set(dId, {
             id: dId,
-            text: `${dCher} (${dPho})`,
+            text: `${dCher} (${processPhonetic(dPho)})`,
             isCorrect: false,
           });
         }
       }
     });
 
+    // If there are multiple blanks (i.e. correctPairs.length > 1), ensure we have distractors
+    if (correctPairs.length > 1) {
+      const correctCherokees = new Set(correctPairs.map((p) => p.cher.toLowerCase()));
+      const correctPhonetics = new Set(correctPairs.map((p) => p.pho.toLowerCase()));
+
+      const candidates = vocabList.filter((item) => {
+        const itemCher = item.cherokee.replace(/[?.!,]/g, '').trim().toLowerCase();
+        const itemPho = item.phonetic.replace(/[?.!,]/g, '').trim().toLowerCase();
+
+        if (correctCherokees.has(itemCher) || correctPhonetics.has(itemPho)) {
+          return false;
+        }
+        if (optionsMap.has(item.id)) {
+          return false;
+        }
+        return item.type === 'word';
+      });
+
+      // Add up to 2 distractors from the vocabulary list
+      const distractorsToAdd = candidates.slice(0, 2);
+      distractorsToAdd.forEach((d) => {
+        optionsMap.set(d.id, {
+          id: d.id,
+          text: `${d.cherokee} (${processPhonetic(d.phonetic)})`,
+          isCorrect: false,
+        });
+      });
+    }
+
     return Array.from(optionsMap.values()).sort((a, b) => a.text.localeCompare(b.text));
-  }, [vocabList, module.data.globalDistractors]);
+  }, [vocabList, module.data.globalDistractors, processPhonetic]);
 
   // Check if every step in this module generates <= 1 option
   const isCopyOnly = React.useMemo(() => {
@@ -165,7 +213,18 @@ export const ConversationModuleView: React.FC<ConversationModuleViewProps> = ({
   }, [module.data.steps, getStepOptions]);
 
   return (
-    <div className="module-section conversation-section">
+    <div className={`module-section conversation-section ${isHidden ? 'no-print module-hidden' : ''}`}>
+      <div className="module-header-controls no-print">
+        <span className="module-type-badge">Dialogue Practice</span>
+        <button
+          type="button"
+          className={`toggle-print-btn ${isHidden ? 'hidden-state' : 'visible-state'}`}
+          onClick={onToggleVisibility}
+          title={isHidden ? "Show module in print view" : "Hide module from print view"}
+        >
+          <span className="toggle-icon">{isHidden ? '❌ Hidden from Print' : '✓ Visible in Print'}</span>
+        </button>
+      </div>
       <h2 className="section-title">Dialogue Practice</h2>
       <p className="section-instruction no-print">
         {mode === 'worksheet'
@@ -199,7 +258,11 @@ export const ConversationModuleView: React.FC<ConversationModuleViewProps> = ({
                   {renderFieldWithBlanks(step.prompt.cherokee, maskCher, isKey)}
                 </div>
                 <div className="phonetic-line">
-                  {renderFieldWithBlanks(step.prompt.phonetic, maskPho, isKey)}
+                  {renderFieldWithBlanks(
+                    processPhonetic(step.prompt.phonetic),
+                    maskPho,
+                    isKey
+                  )}
                 </div>
                 <div className="english-translation-line">
                   {step.prompt.english}
@@ -207,7 +270,6 @@ export const ConversationModuleView: React.FC<ConversationModuleViewProps> = ({
 
                 {options && options.length > 0 && (
                   <div className="bubble-options">
-                    <span className="options-label">Options:</span>
                     <div className="options-list">
                       {options.map((opt) => {
                         const showChecked = isKey && opt.isCorrect;
