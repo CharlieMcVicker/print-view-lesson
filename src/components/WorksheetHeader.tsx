@@ -5,6 +5,10 @@ interface WorksheetHeaderProps {
   description: string;
   mode: 'worksheet' | 'key';
   setMode: (mode: 'worksheet' | 'key') => void;
+  stripHyphens: boolean;
+  setStripHyphens: (strip: boolean) => void;
+  dropVowels: boolean;
+  setDropVowels: (drop: boolean) => void;
 }
 
 export const WorksheetHeader: React.FC<WorksheetHeaderProps> = ({
@@ -12,6 +16,10 @@ export const WorksheetHeader: React.FC<WorksheetHeaderProps> = ({
   description,
   mode,
   setMode,
+  stripHyphens,
+  setStripHyphens,
+  dropVowels,
+  setDropVowels,
 }) => {
   return (
     <div className="worksheet-header">
@@ -27,6 +35,18 @@ export const WorksheetHeader: React.FC<WorksheetHeaderProps> = ({
           onClick={() => setMode('key')}
         >
           🔑 Answer Key
+        </button>
+        <button
+          className={`mode-btn ${stripHyphens ? 'active' : ''}`}
+          onClick={() => setStripHyphens(!stripHyphens)}
+        >
+          {stripHyphens ? '✂️ Strip Hyphens' : '➖ Keep Hyphens'}
+        </button>
+        <button
+          className={`mode-btn ${dropVowels ? 'active' : ''}`}
+          onClick={() => setDropVowels(!dropVowels)}
+        >
+          {dropVowels ? '🔇 Drop (Vowels)' : '🔊 Keep (Vowels)'}
         </button>
         <button onClick={() => window.print()} className="print-btn">
           🖨️ Print Worksheet

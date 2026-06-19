@@ -5,14 +5,33 @@ interface MatchModuleViewProps {
   module: MatchModule;
   mode: 'worksheet' | 'key';
   vocabList: LanguageItem[];
+  isHidden: boolean;
+  onToggleVisibility: () => void;
+  stripHyphens: boolean;
+  dropVowels: boolean;
 }
 
 export const MatchModuleView: React.FC<MatchModuleViewProps> = ({
   module,
   mode,
   vocabList,
+  isHidden,
+  onToggleVisibility,
+  stripHyphens,
+  dropVowels,
 }) => {
   const isKey = mode === 'key';
+
+  const processPhonetic = React.useCallback((text: string) => {
+    let result = text;
+    if (dropVowels) {
+      result = result.replace(/\([a-zA-Z]\)/g, '');
+    }
+    if (stripHyphens) {
+      result = result.replace(/-/g, '');
+    }
+    return result;
+  }, [stripHyphens, dropVowels]);
 
   // Create a fast lookup map for vocab items
   const vocabMap = React.useMemo(() => {
@@ -44,7 +63,18 @@ export const MatchModuleView: React.FC<MatchModuleViewProps> = ({
   }, [englishOptions]);
 
   return (
-    <div className="module-section match-section">
+    <div className={`module-section match-section ${isHidden ? 'no-print module-hidden' : ''}`}>
+      <div className="module-header-controls no-print">
+        <span className="module-type-badge">Vocabulary Matching</span>
+        <button
+          type="button"
+          className={`toggle-print-btn ${isHidden ? 'hidden-state' : 'visible-state'}`}
+          onClick={onToggleVisibility}
+          title={isHidden ? "Show module in print view" : "Hide module from print view"}
+        >
+          <span className="toggle-icon">{isHidden ? '❌ Hidden from Print' : '✓ Visible in Print'}</span>
+        </button>
+      </div>
       <h2 className="section-title">Vocabulary Matching</h2>
       <p className="section-instruction no-print">
         {mode === 'worksheet'
@@ -52,11 +82,6 @@ export const MatchModuleView: React.FC<MatchModuleViewProps> = ({
           : 'Answer Key: Correct letters are shown next to the numbers.'}
       </p>
 
-      {/* Header Labels */}
-      <div className="matching-header-row">
-        <div className="matching-header-label left">Cherokee Terms</div>
-        <div className="matching-header-label right">English Translations</div>
-      </div>
 
       {/* Flex rows with space-between */}
       <div className="matching-rows-container">
@@ -77,7 +102,9 @@ export const MatchModuleView: React.FC<MatchModuleViewProps> = ({
                 </span>
                 <div className="item-text">
                   <div className="cherokee-text">{vocab?.cherokee || ''}</div>
-                  <div className="phonetic-text">{vocab?.phonetic || ''}</div>
+                  <div className="phonetic-text">
+                    {vocab?.phonetic ? processPhonetic(vocab.phonetic) : ''}
+                  </div>
                 </div>
               </div>
 
